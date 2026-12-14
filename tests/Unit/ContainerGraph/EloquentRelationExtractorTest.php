@@ -9,6 +9,8 @@ use Neo4j\LaravelBoost\Tests\Unit\ContainerGraph\Fixtures\Models\Comment;
 use Neo4j\LaravelBoost\Tests\Unit\ContainerGraph\Fixtures\Models\Order;
 use Neo4j\LaravelBoost\Tests\Unit\ContainerGraph\Fixtures\Models\OrderItem;
 use Neo4j\LaravelBoost\Tests\Unit\ContainerGraph\Fixtures\Models\Product;
+use Neo4j\LaravelBoost\Tests\Unit\ContainerGraph\Fixtures\Models\SelfBoundChild;
+use Neo4j\LaravelBoost\Tests\Unit\ContainerGraph\Fixtures\Models\SelfBoundParent;
 use Neo4j\LaravelBoost\Tests\Unit\ContainerGraph\Fixtures\Models\ShopOrder;
 use Neo4j\LaravelBoost\Tests\Unit\ContainerGraph\Fixtures\Models\Tag;
 use Neo4j\LaravelBoost\Tests\Unit\ContainerGraph\Fixtures\Models\User;
@@ -87,6 +89,19 @@ class EloquentRelationExtractorTest extends TestCase
         $this->assertNotNull($proxied);
         $this->assertTrue($proxied['resolved']);
         $this->assertSame(OrderItem::class, $proxied['related']);
+    }
+
+    public function test_self_class_on_parent_method_resolves_to_declaring_class(): void
+    {
+        $rows = (new EloquentRelationExtractor)->extract([SelfBoundChild::class]);
+
+        $children = $this->find($rows, SelfBoundChild::class, 'children');
+        $this->assertNotNull($children);
+        $this->assertSame(SelfBoundParent::class, $children['related']);
+
+        $copies = $this->find($rows, SelfBoundChild::class, 'copies');
+        $this->assertNotNull($copies);
+        $this->assertSame(SelfBoundChild::class, $copies['related']);
     }
 
     public function test_discovers_parent_and_trait_relations_on_concrete_models(): void

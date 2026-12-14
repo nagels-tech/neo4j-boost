@@ -114,7 +114,7 @@ final class EloquentRelationExtractor
                     continue;
                 }
 
-                $relation = $this->discoverRelation($methodNode, $className);
+                $relation = $this->discoverRelation($methodNode, $className, $declaring->getName());
                 if ($relation === null) {
                     continue;
                 }
@@ -216,10 +216,10 @@ final class EloquentRelationExtractor
     /**
      * @return null|array{type: string, related: string, reason: string}
      */
-    private function discoverRelation(ClassMethod $method, string $currentModel): ?array
+    private function discoverRelation(ClassMethod $method, string $currentModel, string $declaringClass): ?array
     {
         $returnTypeName = $this->relationTypeFromReturnType($method);
-        $call = $this->findEloquentRelationCall($method, $currentModel);
+        $call = $this->findEloquentRelationCall($method, $currentModel, $declaringClass);
 
         if ($call === null && $returnTypeName === null) {
             return null;
@@ -284,7 +284,7 @@ final class EloquentRelationExtractor
      *
      * @return null|array{type: string, related: string}
      */
-    private function findEloquentRelationCall(ClassMethod $method, string $currentModel): ?array
+    private function findEloquentRelationCall(ClassMethod $method, string $currentModel, string $declaringClass): ?array
     {
         $finder = new NodeFinder;
         /** @var list<Return_> $returns */
@@ -296,13 +296,13 @@ final class EloquentRelationExtractor
                 continue;
             }
 
-            $call = $this->unwrapRelationCall($expr, $currentModel);
+            $call = $this->unwrapRelationCall($expr, $currentModel, $declaringClass);
             if ($call !== null) {
                 return $call;
             }
 
             if ($expr instanceof Variable && is_string($expr->name)) {
-                $assigned = $this->findAssignedRelationCall($method, $expr->name, $currentModel);
+                $assigned = $this->findAssignedRelationCall($method, $expr->name, $currentModel, $declaringClass);
                 if ($assigned !== null) {
                     return $assigned;
                 }
@@ -315,7 +315,7 @@ final class EloquentRelationExtractor
     /**
      * @return null|array{type: string, related: string}
      */
-    private function findAssignedRelationCall(ClassMethod $method, string $variableName, string $currentModel): ?array
+    private function findAssignedRelationCall(ClassMethod $method, string $variableName, string $currentModel, string $declaringClass): ?array
     {
         $finder = new NodeFinder;
         /** @var list<Assign> $assigns */
@@ -326,7 +326,7 @@ final class EloquentRelationExtractor
                 continue;
             }
 
-            $call = $this->unwrapRelationCall($assign->expr, $currentModel);
+            $call = $this->unwrapRelationCall($assign->expr, $currentModel, $declaringClass);
             if ($call !== null) {
                 return $call;
             }
@@ -338,11 +338,11 @@ final class EloquentRelationExtractor
     /**
      * @return null|array{type: string, related: string}
      */
-    private function unwrapRelationCall(Node\Expr $expr, string $currentModel): ?array
+    private function unwrapRelationCall(Node\Expr $expr, string $currentModel, string $declaringClass): ?array
     {
         // Allow chained calls: $this->hasMany(...)->latest()
         while ($expr instanceof MethodCall) {
-            $asRelation = $this->asEloquentRelationCall($expr, $currentModel);
+            $asRelation = $this->asEloquentRelationCall($expr, $currentModel, $declaringClass);
             if ($asRelation !== null) {
                 return $asRelation;
             }
@@ -356,7 +356,7 @@ final class EloquentRelationExtractor
     /**
      * @return null|array{type: string, related: string}
      */
-    private function asEloquentRelationCall(MethodCall $call, string $currentModel): ?array
+    private function asEloquentRelationCall(MethodCall $call, string $currentModel, string $declaringClass): ?array
     {
         if (! $call->var instanceof Variable || $call->var->name !== 'this') {
             return null;
@@ -373,7 +373,7 @@ final class EloquentRelationExtractor
 
         $related = '';
         if ($type !== EloquentRelationType::MorphTo->value && isset($call->args[0])) {
-            $related = $this->resolveClassArgument($call->args[0]->value, $currentModel) ?? '';
+            $related = $this->resolveClassArgument($call->args[0]->value, $currentModel, $declaringClass) ?? '';
         }
 
         return [
@@ -382,7 +382,7 @@ final class EloquentRelationExtractor
         ];
     }
 
-    private function resolveClassArgument(Node\Expr $expr, string $currentModel): ?string
+    private function resolveClassArgument(Node\Expr $expr, string $currentModel, string $declaringClass): ?string
     {
         // Order::class / static::class / self::class (NameResolver expands imports)
         if ($expr instanceof Node\Expr\ClassConstFetch
@@ -391,8 +391,17 @@ final class EloquentRelationExtractor
             && $expr->name->toLowerString() === 'class') {
             $name = $expr->class->toString();
 
-            if (in_array(strtolower($name), ['static', 'self'], true)) {
+            if (strtolower($name) === 'static') {
                 return ltrim($currentModel, '\\');
+            }
+
+            // self::class is bound to the class that declares the method (or uses the trait).
+            if (strtolower($name) === 'self') {
+                return ltrim($declaringClass, '\\');
+            }
+
+            if (strtolower($name) === 'parent') {
+                return $this->parentClassName($declaringClass);
             }
 
             return $name;
@@ -412,6 +421,17 @@ final class EloquentRelationExtractor
         }
 
         return null;
+    }
+
+    private function parentClassName(string $declaringClass): ?string
+    {
+        if (! class_exists($declaringClass)) {
+            return null;
+        }
+
+        $parent = get_parent_class($declaringClass);
+
+        return is_string($parent) ? $parent : null;
     }
 
     /**
