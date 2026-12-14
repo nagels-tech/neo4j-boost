@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Route `USES_MIDDLEWARE` edges are replaced on each export, so removed middleware no longer lingers.
 - The writer no longer strips the `Interface`, `Class` and `AbstractType` labels left on `Abstract` nodes by exports older than 1.2.0.
 
+### Changed
+
+- Dev dependency `laravel/mcp` now requires `^1.2.1` so installs resolve a release that is not blocked by published security advisories.
+
 ### Fixed
 
 - Broadcast channel extraction no longer swallows broadcaster resolution failures; unexpected exceptions propagate instead of silently returning no channels.
