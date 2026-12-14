@@ -29,7 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Dev dependency `laravel/mcp` now requires `^1.2.1` so installs resolve a release that is not blocked by published security advisories.
-- Dev dependency `laravel/pint` now requires `^1.32.2`. CI runs Laravel 12 on PHP 8.3 because that Pint release requires PHP ^8.3.
+- Dev dependency `laravel/pint` stays on `^1.18` so PHP 8.2 installs can use the last Pint release that supports PHP 8.2. CI still exercises Laravel 12 on PHP 8.2.
 
 ### Fixed
 

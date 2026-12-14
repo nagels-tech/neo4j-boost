@@ -11,10 +11,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Laravel 13 requires PHP ^8.3. Patched laravel/pint (^1.32.2) also requires PHP ^8.3,
-        # so Laravel 12 is exercised on PHP 8.3 rather than 8.2.
+        # Laravel 13 requires PHP ^8.3; package allows PHP ^8.2 for Laravel 12 only.
         include:
-          - php: '8.3'
+          - php: '8.2'
             laravel: '12'
             testbench: '^10.11'
           - php: '8.3'
@@ -51,8 +50,12 @@ jobs:
             ${{ runner.os }}-composer-
 
       # No composer.lock in repo: partial `composer update pkg` fails. Resolve framework first (creates lock), then Testbench.
+      # PHP 8.2 cannot install patched Pint (^1.32.2 requires PHP ^8.3); allow the last 8.2-compatible release there.
       - name: Install dependencies
         run: |
+          if php -r 'exit(PHP_VERSION_ID < 80300 ? 0 : 1);'; then
+            composer config --json policy.advisories.ignore-id '["PKSA-dsy9-9bhh-pkx6"]'
+          fi
           composer require "laravel/framework:^${{ matrix.laravel }}.0" --no-interaction --no-progress -W
           composer require --dev "orchestra/testbench:${{ matrix.testbench }}" --no-interaction --no-progress -W
 
