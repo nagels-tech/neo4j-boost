@@ -141,7 +141,7 @@ final class EloquentModelExtractor
         $scopes = [];
 
         foreach ($reflection->getMethods() as $method) {
-            if ($method->getDeclaringClass()->getName() !== $reflection->getName()) {
+            if ($this->isFrameworkModelMethod($method)) {
                 continue;
             }
 
@@ -151,7 +151,7 @@ final class EloquentModelExtractor
             }
         }
 
-        return $scopes;
+        return array_values(array_unique($scopes));
     }
 
     /**
@@ -190,6 +190,14 @@ final class EloquentModelExtractor
         }
 
         return array_values(array_unique($accessors));
+    }
+
+    private function isFrameworkModelMethod(\ReflectionMethod $method): bool
+    {
+        $declaring = $method->getDeclaringClass()->getName();
+
+        return $declaring === Model::class
+            || str_starts_with($declaring, 'Illuminate\\');
     }
 
     /**

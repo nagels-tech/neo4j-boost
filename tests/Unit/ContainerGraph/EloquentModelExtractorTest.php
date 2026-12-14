@@ -5,6 +5,7 @@ namespace Neo4j\LaravelBoost\Tests\Unit\ContainerGraph;
 use Neo4j\LaravelBoost\ContainerGraph\EloquentModelExtractor;
 use Neo4j\LaravelBoost\Tests\TestCase;
 use Neo4j\LaravelBoost\Tests\Unit\ContainerGraph\Fixtures\Models\Order;
+use Neo4j\LaravelBoost\Tests\Unit\ContainerGraph\Fixtures\Models\ScopedChild;
 use Neo4j\LaravelBoost\Tests\Unit\ContainerGraph\Fixtures\Models\User;
 use Neo4j\LaravelBoost\Tests\Unit\ContainerGraph\Fixtures\Services\OrderService;
 
@@ -47,5 +48,12 @@ class EloquentModelExtractorTest extends TestCase
         $this->assertStringContainsString('is_admin:bool', $user['casts']);
         $this->assertStringContainsString('active', $user['scopes']);
         $this->assertStringContainsString('display_name', $user['accessors']);
+    }
+
+    public function test_discovers_scopes_inherited_from_parent_models(): void
+    {
+        $rows = (new EloquentModelExtractor)->extract([ScopedChild::class]);
+
+        $this->assertStringContainsString('visible', $rows[0]['scopes']);
     }
 }
