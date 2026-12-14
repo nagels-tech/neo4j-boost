@@ -50,8 +50,12 @@ jobs:
             ${{ runner.os }}-composer-
 
       # No composer.lock in repo: partial `composer update pkg` fails. Resolve framework first (creates lock), then Testbench.
+      # PHP 8.2 cannot install patched Pint (^1.32.2 requires PHP ^8.3); allow the last 8.2-compatible release there.
       - name: Install dependencies
         run: |
+          if php -r 'exit(PHP_VERSION_ID < 80300 ? 0 : 1);'; then
+            composer config --json policy.advisories.ignore-id '["PKSA-dsy9-9bhh-pkx6"]'
+          fi
           composer require "laravel/framework:^${{ matrix.laravel }}.0" --no-interaction --no-progress -W
           composer require --dev "orchestra/testbench:${{ matrix.testbench }}" --no-interaction --no-progress -W
 

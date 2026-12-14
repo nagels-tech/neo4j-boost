@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Application Model Intelligence** in `container:graph`: discovers Eloquent models (table, source, file, casts/scopes/accessors) and statically extracts relationships (`hasOne` / `hasMany` / `belongsTo` / `belongsToMany` / through / morph variants) as `(:Abstract {is_eloquent_model})-[:ELOQUENT_RELATION {method,type,resolved}]->(:Abstract)`. Supports `static::class` / `self::class`, Concord-style `FooProxy::modelClass()`, and relations declared on parents/traits. Unresolved relations (e.g. `morphTo`, non-literal related classes) are recorded without inventing edges. Related models are expanded until the set stabilizes so targets also get `is_eloquent_model`. New MCP tool `get-eloquent-model-graph` returns relationships, related models, observers (`ModelEvent`), and `used_by` classes from the dependency graph. Requires `nikic/php-parser` (now a production dependency).
+- `container:graph` fully replaces `:Event` and `:ModelEvent` nodes on each export so removed listeners/observers (and legacy `eloquent.*` Event nodes) do not linger. Eloquent model re-exports clear stale `unresolved_relations` properties.
 - **Eloquent model events** in `container:graph`: `(:ModelEvent {lifecycle, source})-[:FOR_MODEL]->(:Abstract)` for model lifecycle wiring beyond ordinary dispatcher listeners. Class observers (live `eloquent.*` listeners and `#[ObservedBy]`) link via `HANDLED_BY`; `$dispatchesEvents` targets link via `DISPATCHES`. Closures are skipped. Eloquent lifecycle listeners are no longer exported as plain `:Event` nodes.
 - **Service providers as hubs** in `container:graph`: every registered provider (loaded and still-deferred) exports as `(:ServiceProvider)` with `deferred`, `loaded` and `source` (`app`/`vendor`/`framework`), linked to the container keys it registers via `(:ServiceProvider)-[:REGISTERS {type, via}]->(:Abstract)`. Registrations come from `$bindings` / `$singletons`, deferred `provides()`, and literal-key `bind` / `singleton` / `scoped` / `instance` calls in `register()` (kept only when the key is bound). Re-export replaces each provider's `REGISTERS` edges.
 - **Artisan command registry** in `container:graph`: every registered command exports as `(:ArtisanCommand)` (not only scheduled ones), with `description`, `hidden`, `aliases`, `kind` (`class`/`closure`) and `source` (`app`/`vendor`/`framework`). Class-based commands link via `(:ArtisanCommand)-[:HANDLED_BY {action}]->(:Abstract)`; closure commands export without `HANDLED_BY`. Re-export clears stale command `HANDLED_BY` edges.
@@ -23,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `container:graph` writes the whole graph through the `neo4j-php/neo4j-laravel` query builder and Eloquent models (`^0.0.1` from Packagist) instead of hand-written Cypher. `--print-cypher` now prints the statements neo4j-laravel ran after the write.
 - Route `USES_MIDDLEWARE` edges are replaced on each export, so removed middleware no longer lingers.
 - The writer no longer strips the `Interface`, `Class` and `AbstractType` labels left on `Abstract` nodes by exports older than 1.2.0.
+
+### Changed
+
+- Dev dependency `laravel/mcp` now requires `^1.2.1` so installs resolve a release that is not blocked by published security advisories.
+- Dev dependency `laravel/pint` stays on `^1.18` so PHP 8.2 installs can use the last Pint release that supports PHP 8.2. CI still exercises Laravel 12 on PHP 8.2.
 
 ### Fixed
 

@@ -431,6 +431,46 @@ class ContainerGraphWriterTest extends TestCase
         $this->assertRelationship(RuntimeGraphModel::REL_DISPATCHES.'>', AbstractNode::class, $modelEvent->dispatches());
     }
 
+    public function test_eloquent_relations_are_attached_without_reloading_the_model_node(): void
+    {
+        $this->recordGraphWrites();
+        $this->writeRows([
+            26 => [[
+                'key' => 'App\\Models\\User',
+                'name' => 'User',
+                'table' => 'users',
+                'source' => 'app',
+                'file' => 'app/Models/User.php',
+                'kind' => 'Class',
+                'casts' => '',
+                'scopes' => '',
+                'accessors' => '',
+            ]],
+            27 => [[
+                'model' => 'App\\Models\\User',
+                'model_kind' => 'Class',
+                'method' => 'orders',
+                'type' => 'hasMany',
+                'related' => 'App\\Models\\Order',
+                'related_kind' => 'Class',
+                'resolved' => true,
+                'reason' => '',
+                'file' => 'app/Models/User.php',
+                'line' => 12,
+            ]],
+        ]);
+        $recorded = $this->takeGraphWrites();
+
+        $this->assertWroteOnce($recorded, fn () => (new AbstractNode(['name' => 'App\\Models\\User']))->eloquentRelations()->attach('App\\Models\\Order', [
+            'method' => 'orders',
+            'type' => 'hasMany',
+            'resolved' => true,
+            'reason' => '',
+            'file' => 'app/Models/User.php',
+            'line' => 12,
+        ]));
+    }
+
     public function test_event_listeners_are_replaced_on_rerun(): void
     {
         $this->recordGraphWrites();
@@ -446,15 +486,16 @@ class ContainerGraphWriterTest extends TestCase
         $this->writeRows([6 => [$listener('App\\Listeners\\SendEmail'), $listener('App\\Listeners\\NotifySlack'), $listener('App\\Listeners\\SendEmail')]]);
         $recorded = $this->takeGraphWrites();
 
-        $this->assertWroteOnce($recorded, fn () => EventNode::whereKey('App\\Events\\OrderShipped')->delete());
+        $this->assertWroteOnce($recorded, fn () => $this->graph(RuntimeGraphModel::LABEL_EVENT)->delete());
         $this->assertWroteOnce($recorded, fn () => EventNode::create(['key' => 'App\\Events\\OrderShipped', 'name' => 'OrderShipped']));
         $this->assertCount(2, $this->writesLike($recorded, fn () => $handledBy('App\\Listeners\\SendEmail'), sameValues: false));
 
         $this->writeRows([6 => [$listener('App\\Listeners\\WriteAuditLog')]]);
         $recorded = $this->takeGraphWrites();
 
-        $this->assertWroteOnce($recorded, fn () => EventNode::whereKey('App\\Events\\OrderShipped')->delete());
-        $this->assertCount(1, $this->writesLike($recorded, fn () => $handledBy('App\\Listeners\\SendEmail'), sameValues: false));
+        $this->assertWroteOnce($recorded, fn () => $this->graph(RuntimeGraphModel::LABEL_EVENT)->delete());
+        // sameValues true: only the SendEmail attach must be absent (any HANDLED_BY shares Cypher).
+        $this->assertCount(0, $this->writesLike($recorded, fn () => $handledBy('App\\Listeners\\SendEmail')));
         $this->assertWroteOnce($recorded, fn () => $handledBy('App\\Listeners\\WriteAuditLog'));
     }
 
@@ -492,7 +533,7 @@ class ContainerGraphWriterTest extends TestCase
         $this->writeRows([25 => [$observer, $dispatched]]);
         $recorded = $this->takeGraphWrites();
 
-        $this->assertWroteOnce($recorded, fn () => ModelEventNode::whereKey($key)->delete());
+        $this->assertWroteOnce($recorded, fn () => $this->graph(RuntimeGraphModel::LABEL_MODEL_EVENT)->delete());
         $this->assertWroteOnce($recorded, fn () => ModelEventNode::create([
             'key' => $key,
             'name' => 'Invoice created',
@@ -812,7 +853,7 @@ class ContainerGraphWriterTest extends TestCase
      */
     private function writeRows(array $rowsByPosition): void
     {
-        $arguments = array_fill(0, 26, []);
+        $arguments = array_fill(0, 28, []);
         foreach ($rowsByPosition as $position => $rows) {
             $arguments[$position] = $rows;
         }
