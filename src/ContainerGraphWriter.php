@@ -1197,11 +1197,7 @@ CYPHER
             AbstractNode::ensure($row['model'], $row['model_kind'] !== '' ? $row['model_kind'] : 'Class');
             AbstractNode::ensure($row['related'], $row['related_kind'] !== '' ? $row['related_kind'] : 'Class');
 
-            $from = AbstractNode::query()->whereKey($row['model'])->first();
-            if ($from === null) {
-                continue;
-            }
-
+            $from = new AbstractNode(['name' => $row['model']]);
             $from->eloquentRelations()->attach($row['related'], [
                 'method' => $row['method'],
                 'type' => $row['type'],
