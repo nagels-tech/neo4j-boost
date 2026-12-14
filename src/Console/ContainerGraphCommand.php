@@ -176,24 +176,7 @@ class ContainerGraphCommand extends Command
         );
         // Expand related Eloquent models until the class set stabilizes so every
         // related target that is itself a model gets is_eloquent_model.
-        $eloquentModelRows = [];
-        $eloquentRelationRows = [];
-        do {
-            $classCountBefore = count($concreteClasses);
-            $eloquentModelRows = $this->eloquentModelExtractor->extract($concreteClasses);
-            $eloquentRelationRows = $this->eloquentRelationExtractor->extract(
-                array_map(static fn (array $row): string => $row['key'], $eloquentModelRows),
-            );
-            $concreteClasses = $this->mergeClassLists(
-                $concreteClasses,
-                $this->classNamesFromEloquentRelationRows($eloquentRelationRows),
-            );
-        } while (count($concreteClasses) > $classCountBefore);
-
-        $eloquentModelRows = $this->eloquentModelExtractor->extract($concreteClasses);
-        $eloquentRelationRows = $this->eloquentRelationExtractor->extract(
-            array_map(static fn (array $row): string => $row['key'], $eloquentModelRows),
-        );
+        [$concreteClasses, $eloquentModelRows, $eloquentRelationRows] = $this->expandEloquentModels($concreteClasses);
         [$constructorDependencyRows, $constructorUnresolvedRows] = $this->extractConstructorDependencyRows($concreteClasses);
         [$methodInjectionRows, $methodInjectionUnresolvedRows] = $this->methodInjectionExtractor->extract($concreteClasses);
         $dependencyRows = $this->uniqueRows(array_merge($constructorDependencyRows, $methodInjectionRows));
@@ -216,6 +199,15 @@ class ContainerGraphCommand extends Command
         $contextualExport = $this->contextualBindingExtractor->extract(app());
         $contextualBindingRows = $contextualExport['rows'];
         $concreteClasses = $this->mergeClassLists($concreteClasses, $contextualExport['when_classes']);
+        $classesBeforeLateEloquent = $concreteClasses;
+        [$concreteClasses, $eloquentModelRows, $eloquentRelationRows] = $this->expandEloquentModels($concreteClasses);
+        $lateEloquentClasses = array_values(array_diff($concreteClasses, $classesBeforeLateEloquent));
+        if ($lateEloquentClasses !== []) {
+            [$lateConstructorRows, $lateConstructorUnresolved] = $this->extractConstructorDependencyRows($lateEloquentClasses);
+            [$lateMethodRows, $lateMethodUnresolved] = $this->methodInjectionExtractor->extract($lateEloquentClasses);
+            $dependencyRows = $this->uniqueRows(array_merge($dependencyRows, $lateConstructorRows, $lateMethodRows));
+            $unresolvedRows = $this->uniqueRows(array_merge($unresolvedRows, $lateConstructorUnresolved, $lateMethodUnresolved));
+        }
         $instanceRows = array_map(
             static fn (string $className): array => ['class' => $className],
             $concreteClasses
@@ -776,6 +768,35 @@ class ContainerGraphCommand extends Command
         }
 
         return array_values(array_unique($classes));
+    }
+
+    /**
+     * @param  array<int, string>  $concreteClasses
+     * @return array{0: array<int, string>, 1: list<array{key: string, name: string, table: string, source: string, file: string, kind: string, casts: string, scopes: string, accessors: string}>, 2: list<array{model: string, model_kind: string, method: string, type: string, related: string, related_kind: string, resolved: bool, reason: string, file: string, line: int}>}
+     */
+    private function expandEloquentModels(array $concreteClasses): array
+    {
+        $eloquentModelRows = [];
+        $eloquentRelationRows = [];
+
+        do {
+            $classCountBefore = count($concreteClasses);
+            $eloquentModelRows = $this->eloquentModelExtractor->extract($concreteClasses);
+            $eloquentRelationRows = $this->eloquentRelationExtractor->extract(
+                array_map(static fn (array $row): string => $row['key'], $eloquentModelRows),
+            );
+            $concreteClasses = $this->mergeClassLists(
+                $concreteClasses,
+                $this->classNamesFromEloquentRelationRows($eloquentRelationRows),
+            );
+        } while (count($concreteClasses) > $classCountBefore);
+
+        $eloquentModelRows = $this->eloquentModelExtractor->extract($concreteClasses);
+        $eloquentRelationRows = $this->eloquentRelationExtractor->extract(
+            array_map(static fn (array $row): string => $row['key'], $eloquentModelRows),
+        );
+
+        return [$concreteClasses, $eloquentModelRows, $eloquentRelationRows];
     }
 
     /**
