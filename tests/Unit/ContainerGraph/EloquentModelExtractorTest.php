@@ -56,4 +56,11 @@ class EloquentModelExtractorTest extends TestCase
 
         $this->assertStringContainsString('visible', $rows[0]['scopes']);
     }
+
+    public function test_discovers_accessors_inherited_from_parent_models(): void
+    {
+        $rows = (new EloquentModelExtractor)->extract([ScopedChild::class]);
+
+        $this->assertStringContainsString('nice_name', $rows[0]['accessors']);
+    }
 }

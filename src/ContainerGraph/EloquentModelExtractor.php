@@ -163,7 +163,7 @@ final class EloquentModelExtractor
         $accessors = [];
 
         foreach ($reflection->getMethods() as $method) {
-            if ($method->getDeclaringClass()->getName() !== $reflection->getName()) {
+            if ($this->isFrameworkModelMethod($method)) {
                 continue;
             }
 
