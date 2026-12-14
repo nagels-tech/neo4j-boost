@@ -32,4 +32,9 @@ class Order extends Model
 
         return $this->hasMany($related);
     }
+
+    public function missingRelated(): HasMany
+    {
+        return $this->hasMany('App\\Models\\DoesNotExist');
+    }
 }

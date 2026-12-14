@@ -129,6 +129,12 @@ final class EloquentRelationExtractor
                 $resolved = $related !== '';
                 $reason = $relation['reason'];
 
+                if ($resolved && ! $this->isExistingEloquentModel($related)) {
+                    $resolved = false;
+                    $reason = 'related model class does not exist';
+                    $related = '';
+                }
+
                 if (! $resolved && $reason === '') {
                     $reason = $relation['type'] === EloquentRelationType::MorphTo->value
                         ? 'morphTo related type is runtime-resolved'
@@ -151,6 +157,15 @@ final class EloquentRelationExtractor
         }
 
         return $rows;
+    }
+
+    private function isExistingEloquentModel(string $className): bool
+    {
+        if (! class_exists($className)) {
+            return false;
+        }
+
+        return (new ReflectionClass($className))->isSubclassOf(Model::class);
     }
 
     private function isFrameworkModelMethod(ReflectionMethod $method): bool

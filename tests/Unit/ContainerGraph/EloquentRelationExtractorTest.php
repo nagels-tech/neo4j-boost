@@ -62,6 +62,12 @@ class EloquentRelationExtractorTest extends TestCase
         $this->assertNotNull($broken);
         $this->assertFalse($broken['resolved']);
 
+        $missing = $this->find($rows, Order::class, 'missingRelated');
+        $this->assertNotNull($missing);
+        $this->assertFalse($missing['resolved']);
+        $this->assertSame('', $missing['related']);
+        $this->assertSame('related model class does not exist', $missing['reason']);
+
         $commentable = $this->find($rows, Comment::class, 'commentable');
         $this->assertNotNull($commentable);
         $this->assertFalse($commentable['resolved']);
