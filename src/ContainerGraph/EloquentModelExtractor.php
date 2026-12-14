@@ -148,6 +148,12 @@ final class EloquentModelExtractor
             $name = $method->getName();
             if (str_starts_with($name, 'scope') && strlen($name) > 5 && $method->isPublic()) {
                 $scopes[] = lcfirst(substr($name, 5));
+
+                continue;
+            }
+
+            if ($method->getAttributes('Illuminate\\Database\\Eloquent\\Attributes\\Scope') !== []) {
+                $scopes[] = $name;
             }
         }
 
