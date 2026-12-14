@@ -11,9 +11,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Laravel 13 requires PHP ^8.3; package allows PHP ^8.2 for Laravel 12 only.
+        # Laravel 13 requires PHP ^8.3. Patched laravel/pint (^1.32.2) also requires PHP ^8.3,
+        # so Laravel 12 is exercised on PHP 8.3 rather than 8.2.
         include:
-          - php: '8.2'
+          - php: '8.3'
             laravel: '12'
             testbench: '^10.11'
           - php: '8.3'
